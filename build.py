@@ -1,5 +1,6 @@
-"""Regenerates assets/. Optional: put your photo at ./avatar.png, then rerun."""
-import os,base64,math
+"""Regenerates README.md and assets/. Put your photo (avatar.jpg or avatar.png) next to this file."""
+import os,base64,math,io,glob
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
 BG,BG2,BL,CY,VI,TX,MU,BD,W='#0D1117','#0B1018','#58A6FF','#39D5D8','#BC8CFF','#AAB4C3','#718096','#253247','#F0F4FA'
 MONO="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"; SANS="-apple-system,'Segoe UI',Helvetica,Arial,sans-serif"
 CSS='''.ty{animation:ty 1s steps(24) both}@keyframes ty{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
@@ -23,13 +24,27 @@ def path(d,c,cls='',w=1.5,extra=''): return f'<path d="{d}" fill="none" stroke="
 def move(d,c,dur,begin=0): return f'<circle r="3" fill="{c}" class="mo"><animateMotion dur="{dur}s" begin="{begin}s" repeatCount="indefinite" path="{d}"/></circle>'
 def save(name,w,h,body):
     os.makedirs('assets',exist_ok=True)
-    open(f'assets/{name}.svg','w',encoding='utf-8').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}"><style>{CSS}</style>{box(.5,.5,w-1,h-1,fill=BG,r=14)}{body}</svg>')
+    svg=f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}"><style>{CSS}</style>{box(.5,.5,w-1,h-1,fill=BG,r=14)}{body}</svg>'
+    open(f'assets/{name}.svg','wb').write(svg.encode('ascii','xmlcharrefreplace'))
+
+def load_photo():
+    found=[f for f in sorted(glob.glob('avatar*')) if f.lower().endswith(('.png','.jpg','.jpeg','.webp'))]
+    if not found: print('NO PHOTO FOUND: put avatar.jpg or avatar.png in',os.getcwd()); return None
+    raw=open(found[0],'rb').read()
+    mime='jpeg' if raw[:2]==b'\xff\xd8' else 'webp' if raw[8:12]==b'WEBP' else 'png'
+    try:
+        from PIL import Image,ImageOps
+        im=ImageOps.fit(ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert('RGB'),(200,200))
+        out=io.BytesIO(); im.save(out,'JPEG',quality=88); raw,mime=out.getvalue(),'jpeg'
+    except ImportError: print('Tip: "pip install pillow" shrinks your photo automatically')
+    print('Using photo:',found[0])
+    return f'data:image/{mime};base64,'+base64.b64encode(raw).decode()
+PHOTO=load_photo()
 
 def identity(w,compact):
     s=t(28,40,'ENGINEERING / 01',12,CY,extra='letter-spacing="2"')+path(f'M180 36H{w-28}',BD)
-    if os.path.exists('avatar.png'):
-        b=base64.b64encode(open('avatar.png','rb').read()).decode()
-        av=f'<clipPath id="c"><circle cx="66" cy="112" r="36"/></clipPath><image x="30" y="76" width="72" height="72" clip-path="url(#c)" href="data:image/png;base64,{b}"/>'
+    if PHOTO:
+        av=f'<clipPath id="c"><circle cx="66" cy="112" r="36"/></clipPath><image x="30" y="76" width="72" height="72" preserveAspectRatio="xMidYMid slice" clip-path="url(#c)" href="{PHOTO}"/>'
     else: av=t(66,110,'PHOTO',10,MU,extra='text-anchor="middle"')+t(66,123,'placeholder',8,MU,extra='text-anchor="middle"')
     s+=av+f'<circle cx="66" cy="112" r="39" fill="none" stroke="{BL}" stroke-dasharray="60 12"/>'
     size=58 if compact else 80
@@ -67,7 +82,7 @@ def console(w):
     for i,(k,v,c) in enumerate([('AI MODULE','ACTIVE',CY),('BACKEND','READY',BL),('SYSTEMS','ONLINE',CY),('BUILD','IN PROGRESS',VI),('SIGNAL','STABLE',BL)]):
         yy=top+12+i*28; s+=dot(160,yy-4,c,d=i*.6)+t(170,yy,k,10,TX)+t(w-14,yy,v,10,c,extra='text-anchor="end"')+path(f'M170 {yy+7}H{w-14}',BD,w=2)+path(f'M170 {yy+7}h{[120,135,145,85,128][i]}',c,'pu',2)
     g=top+154
-    s+=path(f'M0 {g}H{w}',BD)+t(14,g+18,'ACTIVITY (decorative)',10,MU)
+    s+=path(f'M0 {g}H{w}',BD)+t(14,g+18,'ENGINEERING PULSE',10,MU)
     pts=' L'.join(f'{x} {g+60-[0,8,-4,22,-18,6,14,-10,2,-6,10,0][(x//10)%12]}' for x in range(30,w+140,10))
     s+=f'<clipPath id="a"><rect x="30" y="{g+26}" width="{w-44}" height="66"/></clipPath><g clip-path="url(#a)">{path("M"+pts,BL,"wv",2)}</g>'
     for i,v in enumerate((100,50,0)): s+=t(8,g+40+i*22,str(v),8,MU)
@@ -115,37 +130,56 @@ for i,(n,c) in enumerate(zip(['ISSUE','EVIDENCE','DIAGNOSIS','ACTION','RESOLVED'
     s+=f'<circle cx="{x}" cy="80" r="14" fill="{BG2}" stroke="{c}"/>'+dot(x,80,c,5,d=i*.5)+t(x,116,n,10,W,extra='text-anchor="middle"')
 proj('galaxy-guardian',s+move('M42 80H358',W,5),'DIAGNOSTIC FLOW')
 s=''
-for i,n in enumerate(['api','db','worker']): s+=box(14,38+i*36,104,28)+dot(28,52+i*36,CY,d=i)+t(40,56+i*36,n,11,W)
-lat='M140 112l20-6l18 4l20-30l18 24l22-10l20 8l22-22l20 18l24-6l20 4l24-12'
-s+=box(130,38,256,100)+path(lat,BL,w=2)+move(lat,CY,6)+t(142,56,'latency (sample)',10,MU)
-proj('opswatch',s,'SERVICE HEALTH / CONCEPT')
+for i,(n,c) in enumerate([('DETECT',BL),('EVIDENCE',CY),('APPROVE',VI),('VERIFY',CY)]):
+    x=14+i*98
+    if i<3: s+=path(f'M{x+78} 68H{x+98}',c,'fl')
+    s+=box(x,52,78,32,c)+t(x+39,72,n,10,W,extra='text-anchor="middle"')+dot(x+39,96,c,d=i*.7)
+s+=path('M347 100V122H53V100',BD)+move('M347 100V122H53V100',W,5)+t(200,144,'hash-bound human approval',10,MU,extra='text-anchor="middle"')
+proj('opspilot',s,'INCIDENT CONTROL LOOP')
 s=box(14,36,232,108)
 for i,h in enumerate([30,42,36,55,48,66,60,74,58,70]): x=28+i*21; s+=path(f'M{x} {132-h}v{h*.55}',CY if i%3 else VI,w=8)
 s+=path('M28 112L70 96L112 92L154 72L196 76L217 62',BL,'fl',2)
 for i,n in enumerate(['market','news','agents']): y=40+i*38; s+=path(f'M246 90L286 {y+14}',VI,'fl')+box(286,y,100,28)+t(336,y+18,n,11,W,extra='text-anchor="middle"')
-proj('market-intelligence',s,'ANALYSIS TERMINAL / CONCEPT, SAMPLE DATA')
-s=box(24,38,100,100,CY)
-for i in range(49):
-    r,c=divmod(i,7)
-    if (r*3+c*5+r*c)%4<2: s+=f'<rect x="{39+c*10}" y="{53+r*10}" width="8" height="8" fill="{W}"/>'
-s+=f'<g><rect x="28" y="50" width="92" height="2" fill="{CY}"/><animateTransform attributeName="transform" type="translate" values="0 0;0 74;0 0" dur="3.5s" repeatCount="indefinite"/></g>'
-for i,(n,c) in enumerate([('JWT auth',BL),('check-in',CY),('CSV export',VI)]):
-    y=40+i*36; s+=path(f'M126 88C170 88 170 {y+14} 214 {y+14}',c,'fl')+box(214,y,160,28,c)+t(228,y+18,n,11,W)
-proj('qr-checkin',s,'QR CHECK-IN FLOW')
-d='M40 40H360C440 40 560 40 640 40'
-s=''
-for k in (-1,1):
-    d=f'M500 45C{500+k*140} 45 {500+k*200} {45+k*20} {500+k*450} 45'; s+=path(d,BD)+move(d,CY if k<0 else VI,4)
-save('contact-signal',1000,90,s+f'<circle cx="500" cy="45" r="22" fill="{BG2}" stroke="{BL}" class="pu"/>'+dot(500,45,CY,7))
+proj('market-intelligence',s,'MARKET ANALYSIS PREVIEW')
+s=box(14,34,372,112)+path('M230 46L366 58L350 134L214 122Z',VI,'fl',2)
+for i,(x,y,c,n) in enumerate([(44,62,CY,'person 01'),(132,80,BL,'vehicle 02'),(262,72,VI,'ALERT')]):
+    w,h=(34,58) if i!=1 else (62,36)
+    s+=f'<g>{box(x,y,w,h,c,"none",3)}{t(x,y-5,n,9,c)}<animateTransform attributeName="transform" type="translate" values="0 0;{14-i*9} {i*3};0 0" dur="{5+i}s" repeatCount="indefinite"/></g>'
+s+=path('M16 40H384',CY,'pu',1,'opacity=".6"')
+proj('ibvap',s,'PERIMETER ANALYTICS PREVIEW')
+
+def contact(name,w,h,mob):
+    cx=w/2; s=''
+    for r,d in ((26,0),(26,1),(26,2)):
+        s+=f'<circle cx="{cx}" cy="52" r="{r}" fill="none" stroke="{CY}" class="mo"><animate attributeName="r" values="14;48" dur="3s" begin="{d}s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0" dur="3s" begin="{d}s" repeatCount="indefinite"/></circle>'
+    for k in (-1,1):
+        for j in (-1,0,1):
+            p=f'M{cx+k*18} 52C{cx+k*w*.18} 52 {cx+k*w*.25} {52+j*30} {cx+k*(w/2-24)} {52+j*30}'
+            s+=path(p,BD)+move(p,[CY,BL,VI][j+1],3.5+j*.5,(j+1)*.6)
+    s+=dot(cx,52,CY,9)
+    s+=t(cx,132,'Get in touch',26 if mob else 32,W,SANS,'text-anchor="middle" font-weight="800"')
+    lines=['Have a role, a product idea or a hard','engineering problem in mind?',"Let's talk about what you're building."] if mob else ['Have a role, a product idea or a hard engineering problem in mind?',"Let's talk about what you're building."]
+    for i,l in enumerate(lines): s+=t(cx,160+i*22,l,14,TX,SANS,f'text-anchor="middle" class="in" style="animation-delay:{.3+i*.5}s"')
+    s+=path(f'M24 {h-14}H{w-24}',BL,'fl',2)
+    save(name,w,h,s)
+contact('contact',1000,215,False); contact('contact-mobile',420,235,True)
+
+for i,(n,label,value,c) in enumerate([('linkedin','LinkedIn','linkedin.com/in/bhavym',BL),('email','Email','bhavyb1234@gmail.com',CY),('portfolio','Portfolio','bhavy.web.app',VI),('github','GitHub','github.com/Bhavy-official',BL)]):
+    s=path('M14 1H386',c,'fl',2)+f'<circle cx="42" cy="48" r="20" fill="none" stroke="{c}" stroke-dasharray="40 12"/>'+dot(42,48,c,6,d=i*.6)
+    s+=t(78,42,label,18,W,SANS,'font-weight="700"')+t(78,66,value,14,TX)+path('M362 42l8 8l-8 8',c,'pu',2)
+    save('link-'+n,400,96,s)
+
+for old in ('opswatch','qr-checkin','contact-signal'):
+    if os.path.exists(f'assets/{old}.svg'): os.remove(f'assets/{old}.svg')
 
 def pic(n,alt): return f'<picture>\n  <source media="(max-width: 700px)" srcset="./assets/{n}-mobile.svg">\n  <img src="./assets/{n}.svg" width="100%" alt="{alt}">\n</picture>'
-def cell(img,title,cat,desc,stack,link):
-    return f'<td width="50%" valign="top">\n<img src="./assets/{img}.svg" width="100%" alt="{title} visual">\n<h3>{title}</h3>\n<sub>{cat}</sub>\n<p>{desc}</p>\n<p><code>{stack}</code></p>\n<p>{link}</p>\n</td>'
-R='https://github.com/Bhavy-official/'
-cells=[cell('galaxy-guardian','Galaxy Guardian','AI troubleshooting · Team project (Code Brewers SRM)','Turns vague Samsung Galaxy complaints into grounded, safety-ordered troubleshooting plans with Settings deeplinks. An LLM proposes; deterministic code checks.','Python · FastAPI · FAISS · BM25 · React · Gemini',f'<a href="{R}Galaxy-Resolve">View repository (Galaxy-Resolve)</a>'),
-cell('opswatch','OpsWatch','Monitoring · Planned','A service health monitoring platform for tracking availability, latency, errors and operational status.','Planned: FastAPI · PostgreSQL · Docker · React','Repository not public yet'),
-cell('market-intelligence','Market Intelligence Platform','AI research · In development (concept)','An AI-powered market research platform combining financial data, technical indicators, news intelligence and specialised agents.','Stack to be confirmed','Repository not public yet'),
-cell('qr-checkin','QR Check-In API','Backend API','Event registration and QR-code check-in with student and host roles, JWT authentication and CSV attendance export.','Django · Django REST Framework · JWT',f'<a href="{R}qr-checkin-api">View repository</a>')]
+def cell(img,title,cat,desc,stack):
+    return f'<td width="50%" valign="top">\n<img src="./assets/{img}.svg" width="100%" alt="{title} visual">\n<h3>{title}</h3>\n<sub>{cat}</sub>\n<p>{desc}</p>\n<p><code>{stack}</code></p>\n</td>'
+cells=[cell('galaxy-guardian','Galaxy Guardian','AI troubleshooting engine','Turns vague Samsung Galaxy complaints into grounded, safety-ordered troubleshooting plans with Settings deeplinks. An LLM proposes; deterministic code verifies.','Python · FastAPI · FAISS · BM25 · React · Gemini'),
+cell('opspilot','OpsPilot','AI site reliability engineering','Evidence-driven incident investigation and controlled remediation, with hash-bound human approval and sandbox-verified fixes. Runs in an isolated simulation environment.','Python · FastAPI · LangGraph · Next.js · PostgreSQL · Redis · Docker'),
+cell('market-intelligence','Market Intelligence Platform','AI research platform · In development','Designed to bring market data, technical indicators, news intelligence and specialised AI agents into one research workflow.','Multi-agent research · Technical indicators · News analysis · Voice'),
+cell('ibvap','IBVAP','Computer vision · Prototype','Intelligent Border Video Analytics Platform: real-time detection, multi-object tracking, facial recognition and virtual-fence intrusion alerts.','PyTorch · YOLOv8 · ByteTrack · ArcFace · FastAPI · React')]
+def link(n,url,alt): return f'<a href="{url}"><img src="./assets/link-{n}.svg" width="49%" alt="{alt}"></a>'
 open('README.md','w',encoding='utf-8').write(f'''{pic("hero","BHAVY: Full Stack Developer, AI/ML Engineer, Systems Builder. I design and build intelligent applications, scalable backend systems and software that solves real-world problems. Always building. Always evolving.")}
 
 <br>
@@ -185,13 +219,13 @@ open('README.md','w',encoding='utf-8').write(f'''{pic("hero","BHAVY: Full Stack 
 
 ## LET'S CONNECT
 
-<img src="./assets/contact-signal.svg" width="100%" alt="">
+{pic("contact","Get in touch. Have a role, a product idea or a hard engineering problem in mind? Let's talk about what you're building.")}
 
 <p align="center">
-⌘ <a href="https://github.com/Bhavy-official">GitHub</a> &nbsp;&nbsp;
-◈ <a href="https://www.linkedin.com/in/bhavy-manchanda-3ba9a6323">LinkedIn</a> &nbsp;&nbsp;
-✉ <a href="mailto:bhavyb1234@gmail.com">Email</a> &nbsp;&nbsp;
-◎ <a href="https://bhavy-official.github.io/Portfolio-website/">Portfolio</a>
+{link("linkedin","https://www.linkedin.com/in/bhavym/","LinkedIn: bhavym")}
+{link("email","mailto:bhavyb1234@gmail.com","Email: bhavyb1234@gmail.com")}
+{link("portfolio","https://bhavy.web.app","Portfolio: bhavy.web.app")}
+{link("github","https://github.com/Bhavy-official","GitHub: Bhavy-official")}
 </p>
 
 <p align="center"><em>Always building. Always evolving.</em><br><sub>© BHAVY / ENGINEERING PORTFOLIO</sub></p>
@@ -200,3 +234,4 @@ open('README.md','w',encoding='utf-8').write(f'''{pic("hero","BHAVY: Full Stack 
 import glob,xml.dom.minidom
 for f in glob.glob('assets/*.svg'): xml.dom.minidom.parse(f)
 print('OK: all SVG files are valid')
+print('README and assets written to',os.getcwd())
